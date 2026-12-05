@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Community Chat Links
+## Category: Chat
+## IconTexture: Interface\Icons\INV_Misc_GroupLooking
+## Notes: Opt-in item sharing through Battle.net addon messages.
+## Version: 0.9.0
+## SavedVariables: CommunityChatLinksDB, ForeverCommunityLinksDB
+Codec.lua
+PeerRow.lua
+Core.lua
+Transport.lua
+Settings.lua

@@ -1,0 +1,14 @@
+# macOS Finder metadata and resource forks
+.DS_Store
+._*
+
+# Editor swap files and backups
+*.swp
+*.swo
+*~
+
+# Local packaging output
+/.release/
+
+# Lua compiler output
+luac.out
