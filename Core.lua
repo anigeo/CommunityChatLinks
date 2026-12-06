@@ -151,6 +151,7 @@ local function recordOwnMessage(club, stream, id)
                 return db.enabled
             end)
     end
+    ns.Cache.Save(club, stream, id, message, pending.text)
     transport.SendConfirmed(club, stream, id, pending)
     if Everchat_RefreshCommunityLink then
         local savedKey = rows[#rows].key
@@ -296,6 +297,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
             db.clubID = nil
         end
         db.auto, db.exact, db.autoPreferenceSet = nil, nil, nil
+        ns.Cache.Start(db)
+        ns.Cache.Select(db.enabled and db.clubID or nil)
     elseif event == "PLAYER_LOGIN" then
         transport.Start(db)
         frame:RegisterEvent("BN_CHAT_MSG_ADDON")
@@ -329,3 +332,11 @@ end
 ForeverCommunityLinks_LiveBody = CommunityChatLinks_LiveBody
 ForeverCommunityLinks_DecodeMessage = CommunityChatLinks_DecodeMessage
 ForeverCommunityLinks_HistoryBody = CommunityChatLinks_HistoryBody
+
+
+-- History calls this only for a Blizzard history row it is about to restore.
+function CommunityChatLinks_RestoredBody(club, stream, message)
+    local own = CommunityChatLinks_HistoryBody(club, stream, message)
+    if own then return own end
+    return ns.Cache.RestoredBody(club, stream, message)
+end

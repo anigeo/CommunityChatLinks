@@ -201,6 +201,7 @@ end
 local function selectClub(c)
     clubID = c and c.clubId or nil
     db.clubID = clubID
+    ns.Cache.Select(clubID)
     roster = {}
     peers = {}
     pending = {}
@@ -295,6 +296,18 @@ function transport.Receive(prefix, msg, channel, id)
         ignored = ignored + 1
         return
     end
+    -- Capability advertisements use the existing handshake. Only upgraded
+    -- ready peers exchange requests; the old live formats are unchanged.
+    if msg == "CC1:" .. scope() then
+        if peers[id] then peers[id].cache = true end
+        return
+    end
+    if msg:match("^C[QD]1:") then
+        if peers[id] and peers[id].cache then
+            ns.Cache.Receive(clubID, id, member.account, msg, send)
+        end
+        return
+    end
     local now = GetTime()
     local b = buckets[id]
     if not b or now - b.t >= 10 then
@@ -314,11 +327,13 @@ function transport.Receive(prefix, msg, channel, id)
     end
     if msg == "H4:" .. scope() then
         -- Selecting a club opts into handshakes from its online roster only.
-        peers[id] = {time = now, account = member.account}
+        peers[id] = {time = now, account = member.account, cache = peers[id] and peers[id].cache}
         send(id, "A4:" .. scope(), true)
+        send(id, "CC1:" .. scope(), true)
     elseif msg == "A4:" .. scope() and pending[id] then
         pending[id] = nil
-        peers[id] = {time = now, account = member.account}
+        peers[id] = {time = now, account = member.account, cache = peers[id] and peers[id].cache}
+        send(id, "CC1:" .. scope(), true)
     elseif peers[id] and template then
         local c, s, e, pos, index, count, part = msg:match("^[TG]5:(%d+):(%d+):(%d+):(%d+):([1-4]):([1-4]):(.+)$")
         if not c
@@ -384,6 +399,9 @@ function transport.Receive(prefix, msg, channel, id)
                 receiveState = result
                 if result == "inline row matched" then
                     inlineMatched = inlineMatched + 1
+                    local mid = {epoch=tonumber(e), position=tonumber(pos)}
+                    local message = safeCall(C_Club.GetMessageInfo, selected, tonumber(s), mid)
+                    ns.Cache.Save(selected, tonumber(s), mid, message, (render()))
                 end
             end)
     -- Older peers can still send a single item with the R4 row format.
@@ -412,6 +430,11 @@ function transport.Receive(prefix, msg, channel, id)
                 receiveState = result
                 if result == "inline row matched" then
                     inlineMatched = inlineMatched + 1
+                    if only == "1" then
+                        local mid = {epoch=tonumber(e), position=tonumber(pos)}
+                        local message = safeCall(C_Club.GetMessageInfo, selected, tonumber(s), mid)
+                        ns.Cache.Save(selected, tonumber(s), mid, message, (itemLink(p)))
+                    end
                 end
             end)
     elseif msg:sub(1, #WIRE + #scope()) == WIRE .. scope() and peers[id] then
@@ -443,6 +466,11 @@ function transport.Start(settings)
     end
     restore()
     if C_Timer and C_Timer.NewTicker then
+        C_Timer.NewTicker(2, function()
+            if db.enabled and clubID and not locked() then
+                ns.Cache.Pump(clubID, peers, send)
+            end
+        end)
         C_Timer.NewTicker(60, function()
             restore()
             scan()
