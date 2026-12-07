@@ -3,7 +3,7 @@
 ## Category: Chat
 ## IconTexture: Interface\Icons\INV_Misc_GroupLooking
 ## Notes: Opt-in item sharing through Battle.net addon messages.
-## Version: 0.10.0
+## Version: 0.10.1
 ## SavedVariables: CommunityChatLinksDB, ForeverCommunityLinksDB
 Codec.lua
 PeerRow.lua
